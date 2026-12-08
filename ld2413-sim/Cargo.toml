@@ -1,0 +1,21 @@
+[package]
+name = "ld2413-sim"
+description = "A behavioral model of the Hi-Link HLK-LD2413 radar module for tests"
+publish = false
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+embedded-io.workspace = true
+embedded-io-async.workspace = true
+fake-bus.workspace = true
+
+[dev-dependencies]
+embedded-hal.workspace = true
