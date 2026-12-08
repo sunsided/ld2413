@@ -4,7 +4,7 @@ Sources:
 - **HL**: Hi-Link HLK-LD2413 user manual V1.0, §5.
 - **UM**: ICLegend UM10036 XenD/P108Y user manual Rev 1.1, §5.
 
-Both are in [datasheets](datasheets).
+Download links and hashes: [datasheets/README.md](datasheets/README.md).
 
 Status tags: **CONFIRMED** means the manual states it and the examples agree. **CONFLICT**
 means the sources disagree; the driver follows the examples. **UNVERIFIED** means no capture

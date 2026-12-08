@@ -5,7 +5,7 @@ categories = ["embedded", "hardware-support", "no-std"]
 keywords = ["embedded-io", "ld2413", "radar", "hilink", "no-std"]
 readme = "README.md"
 # The tests need the unpublished sim crate.
-exclude = ["tests/", "LICENSES/LicenseRef-*"]
+exclude = ["tests/"]
 version = "0.1.0"
 authors.workspace = true
 license.workspace = true

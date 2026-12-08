@@ -48,5 +48,5 @@ Licensed under the European Union Public Licence 1.2
 ([LICENSE-EUPL](https://github.com/sunsided/ld2413/blob/main/LICENSE-EUPL)), the MIT license
 ([LICENSE-MIT](https://github.com/sunsided/ld2413/blob/main/LICENSE-MIT)) or the Apache License
 2.0 ([LICENSE-APACHE](https://github.com/sunsided/ld2413/blob/main/LICENSE-APACHE)), at your
-option. The documents in `docs/datasheets` belong to their copyright holders; see
+option. The vendor documents are not in the repository; their sources and hashes are in
 [docs/datasheets/README.md](https://github.com/sunsided/ld2413/blob/main/docs/datasheets/README.md).

@@ -1,13 +1,9 @@
 # Datasheets
 
-Third-party documents, kept for reference while the driver is developed. **All rights remain
-with their copyright holders.** They are not covered by the license of this repository (see
-`REUSE.toml` and `LICENSES/LicenseRef-*`), and they are not part of any published crate.
-
-> [!WARNING]
-> Before this repository is made public, remove the PDFs and keep only this table: the
-> source links and hashes let anyone fetch and verify the same files. Redistribution needs
-> the copyright holder's permission.
+The vendor documents are **not** in this repository: their copyright holders keep all
+rights, and the ICLegend documents carry a "Confidential" notice. Download them from the
+sources below and check the SHA-256 hashes. Local copies in this folder are ignored by git
+(`.gitignore`), so the file names below work as they are.
 
 | File | Document | Revision | Copyright holder | Source | SHA-256 |
 |---|---|---|---|---|---|

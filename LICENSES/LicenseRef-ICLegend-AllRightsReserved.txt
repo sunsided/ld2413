@@ -1,3 +1,0 @@
-The XenD/P108Y documents in docs/datasheets are the work of ICLEGEND MICRO (Nanjing) Co., Ltd.
-All rights remain with the copyright holder. They are kept here for reference only and are not
-covered by the license of this repository.
