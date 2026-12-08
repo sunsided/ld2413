@@ -1,0 +1,21 @@
+version = 1
+
+# Default: everything under the project license expression.
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Markus Mayer <widemeadows@gmail.com>"
+SPDX-License-Identifier = "EUPL-1.2 OR MIT OR Apache-2.0"
+
+# Third-party datasheets, kept for reference only; see docs/datasheets/README.md.
+[[annotations]]
+path = "docs/datasheets/HLK-LD2413_*.pdf"
+precedence = "override"
+SPDX-FileCopyrightText = "2024 Shenzhen Hi-Link Electronic Co., Ltd."
+SPDX-License-Identifier = "LicenseRef-HiLink-AllRightsReserved"
+
+[[annotations]]
+path = "docs/datasheets/XenP*.pdf"
+precedence = "override"
+SPDX-FileCopyrightText = "2024 ICLEGEND MICRO (Nanjing) Co., Ltd."
+SPDX-License-Identifier = "LicenseRef-ICLegend-AllRightsReserved"
