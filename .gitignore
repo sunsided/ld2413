@@ -1,0 +1,6 @@
+**/*.rs.bk
+.#*
+target/
+*.chip.wasm
+.task/
+lcov.info
