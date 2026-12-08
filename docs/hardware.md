@@ -63,4 +63,6 @@ to J1 3V3. A 2.54 mm pogo-pin clamp avoids soldering; measure the pad pitch firs
 
 The S5KM312CL can sweep 23–27 GHz with up to 4 GHz bandwidth. The factory firmware sets the
 band; it is not documented. Custom firmware must keep the sweep inside the band that is
-allowed where it runs (in the EU, the 24.05–24.25 GHz SRD band).
+allowed where it runs. The `s5km312cl` driver's guard allows the 24.000–24.250 GHz ISM band;
+EU short-range-device rules for radar of this kind may be narrower (24.05–24.25 GHz), so check
+the rules that apply before you transmit.

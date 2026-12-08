@@ -46,8 +46,10 @@ println!("{} mm", report.distance_mm);
 The ICLegend manual documents command `0x0077`, which adds 512 `f32` magnitude bins to each
 report (2062-byte frames). The Hi-Link manual does not list it. Use a driver with a 2062-byte
 buffer, `Ld2413<_, _, 2062>`. The bins have no phase, and the manuals give neither their unit
-nor their range spacing. Load them into a `radar_dsp::Grid` of 1 × 512 to run CFAR from the
-[`radar-dsp`](https://crates.io/crates/radar-dsp) crate on the host.
+nor their range spacing. `Spectrum::copy_to` copies them into an `[f32]` buffer for further
+processing, for example with the [`radar-dsp`](https://crates.io/crates/radar-dsp) crate. Its
+CFAR works on two-dimensional range-Doppler maps; a one-dimensional detector for this
+spectrum does not exist yet.
 
 ## Not verified on hardware
 

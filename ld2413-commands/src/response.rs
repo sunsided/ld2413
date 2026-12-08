@@ -7,11 +7,11 @@
 
 use hardware_commands::TryFromBits;
 
-/// A payload had the wrong length for its command.
+/// A payload was too short for its command.
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct PayloadError {
-    /// The length the command needs, in bytes.
+    /// The minimum length the command needs, in bytes.
     pub expected: usize,
     /// The length that arrived, in bytes.
     pub actual: usize,
@@ -21,7 +21,7 @@ impl core::fmt::Display for PayloadError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
-            "ACK payload has {} bytes, the command needs {}",
+            "ACK payload has {} bytes, the command needs at least {}",
             self.actual, self.expected
         )
     }
@@ -29,13 +29,16 @@ impl core::fmt::Display for PayloadError {
 
 impl core::error::Error for PayloadError {}
 
-/// Returns the payload as an array of `N` bytes.
+/// Returns the first `N` bytes of the payload.
+///
+/// Extra bytes are ignored: the manuals were written without a module on the bench here, and
+/// the parsers that ran on hardware read only the leading fields, too.
 ///
 /// # Errors
 ///
-/// Returns [`PayloadError`] if the payload does not have exactly `N` bytes.
-fn exact<const N: usize>(payload: &[u8]) -> Result<[u8; N], PayloadError> {
-    payload.try_into().map_err(|_| PayloadError {
+/// Returns [`PayloadError`] if the payload is shorter than `N` bytes.
+fn prefix<const N: usize>(payload: &[u8]) -> Result<[u8; N], PayloadError> {
+    payload.first_chunk::<N>().copied().ok_or(PayloadError {
         expected: N,
         actual: payload.len(),
     })
@@ -72,7 +75,7 @@ impl TryFromBits<[u8]> for Status {
     type Error = PayloadError;
 
     fn try_from_bits_ref(payload: &[u8]) -> Result<Self, PayloadError> {
-        let word = u16::from_le_bytes(exact(payload)?);
+        let word = u16::from_le_bytes(prefix(payload)?);
 
         Ok(if word == 0 {
             Self::Success
@@ -102,7 +105,7 @@ impl TryFromBits<[u8]> for FirmwareVersion {
     type Error = PayloadError;
 
     fn try_from_bits_ref(payload: &[u8]) -> Result<Self, PayloadError> {
-        let [major_lo, major_hi, minor_lo, minor_hi, patch_lo, patch_hi] = exact::<6>(payload)?;
+        let [major_lo, major_hi, minor_lo, minor_hi, patch_lo, patch_hi] = prefix::<6>(payload)?;
 
         Ok(Self {
             major: u16::from_le_bytes([major_lo, major_hi]),
@@ -133,7 +136,7 @@ impl TryFromBits<[u8]> for ReportPeriod {
 
     fn try_from_bits_ref(payload: &[u8]) -> Result<Self, PayloadError> {
         Ok(Self {
-            millis: u32::from_le_bytes(exact(payload)?),
+            millis: u32::from_le_bytes(prefix(payload)?),
         })
     }
 }

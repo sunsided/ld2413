@@ -298,6 +298,10 @@ impl<const N: usize> Decoder<N> {
     }
 
     /// Checks the tail of a frame whose last byte arrived.
+    ///
+    /// shortcut: a bad tail drops the whole buffer, so a frame that starts inside a truncated
+    /// one is lost too (the driver then times out on that ACK). Rescan the buffer for a header
+    /// if captures show truncated frames.
     fn finish(&mut self, kind: FrameKind) -> Result<Option<FrameKind>, DecodeError> {
         let tail = self
             .fill

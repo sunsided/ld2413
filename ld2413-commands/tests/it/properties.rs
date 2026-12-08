@@ -25,12 +25,12 @@ proptest! {
         prop_assert!(sign <= 1);
     }
 
-    /// Test: the decoders never panic and accept exactly their payload length.
+    /// Test: the decoders never panic and accept any payload of at least their length.
     #[test]
     fn decoders_check_the_length(payload in proptest::collection::vec(any::<u8>(), 0..16)) {
-        prop_assert_eq!(Status::try_from_bits_ref(payload.as_slice()).is_ok(), payload.len() == 2);
-        prop_assert_eq!(ReadReportPeriod::decode(&payload).is_ok(), payload.len() == 4);
-        prop_assert_eq!(ReadFirmwareVersion::decode(&payload).is_ok(), payload.len() == 6);
+        prop_assert_eq!(Status::try_from_bits_ref(payload.as_slice()).is_ok(), payload.len() >= 2);
+        prop_assert_eq!(ReadReportPeriod::decode(&payload).is_ok(), payload.len() >= 4);
+        prop_assert_eq!(ReadFirmwareVersion::decode(&payload).is_ok(), payload.len() >= 6);
     }
 
     /// Test: a version decodes from its three little-endian words.

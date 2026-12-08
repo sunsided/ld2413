@@ -58,7 +58,7 @@ pub enum Error<E> {
     Timeout,
     /// The module answered the command with a failure status.
     Rejected(Opcode),
-    /// The ACK payload had the wrong length for its command.
+    /// The ACK payload was too short for its command.
     Payload(PayloadError),
     /// The frame buffer is too small: for a command frame, or for spectrum reports (the
     /// driver needs a buffer of [`SPECTRUM_FRAME_LEN`](crate::frame::SPECTRUM_FRAME_LEN)
@@ -228,7 +228,7 @@ macro_rules! define_driver {
             ///
             /// - [`Error::Io`] on a port error.
             /// - [`Error::Timeout`] if no ACK arrives in time.
-            /// - [`Error::Payload`] if the ACK has the wrong length.
+            /// - [`Error::Payload`] if the ACK is too short.
             pub $($async)? fn firmware_version(&mut self) -> Result<FirmwareVersion, Error<S::Error>> {
                 self.execute(&ReadFirmwareVersion)$($await)*
             }
@@ -333,7 +333,7 @@ macro_rules! define_driver {
             ///   [`MAX_COMMAND_FRAME_LEN`].
             /// - [`Error::Io`] on a port error.
             /// - [`Error::Timeout`] if no ACK arrives in time.
-            /// - [`Error::Payload`] if the ACK has the wrong length.
+            /// - [`Error::Payload`] if the ACK is too short.
             pub $($async)? fn execute<C>(&mut self, command: &C) -> Result<C::Response, Error<S::Error>>
             where
                 C: Query<Opcode = Opcode, Raw = [u8]> + Parameters,

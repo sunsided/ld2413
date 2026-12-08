@@ -53,7 +53,7 @@ fn ack_payloads_decode() {
     );
 }
 
-/// Test: a payload of the wrong length is an error, not a panic.
+/// Test: a short payload is an error, not a panic; extra bytes are ignored.
 #[test]
 fn wrong_payload_length_is_an_error() {
     assert_eq!(
@@ -65,6 +65,11 @@ fn wrong_payload_length_is_an_error() {
         "short version payload"
     );
     assert!(EndConfig::decode(&[]).is_err(), "empty status payload");
+    assert_eq!(
+        EndConfig::decode(&[0, 0, 7]),
+        Ok(Status::Success),
+        "trailing byte"
+    );
 }
 
 /// Test: the ACK word is the command word with bit 8 set.

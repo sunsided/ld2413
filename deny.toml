@@ -41,7 +41,6 @@ allow = [
   { crate = "embedded-hal-async", reason = "the async delay trait behind the `async` feature" },
   { crate = "embedded-io", reason = "the serial Read/Write traits the driver is built on" },
   { crate = "embedded-io-async", reason = "the async serial traits behind the `async` feature" },
-  { crate = "embassy-futures", reason = "select() for async timeouts behind the `async` feature; no_std" },
   { crate = "hardware-commands", reason = "command traits; no_std, no unsafe" },
   { crate = "hardware-registers", reason = "bit conversion traits re-used by hardware-commands; no_std" },
   { crate = "bitflags", reason = "dependency of hardware-registers; no_std" },
