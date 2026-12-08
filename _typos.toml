@@ -1,0 +1,15 @@
+# https://github.com/crate-ci/typos/blob/master/docs/reference.md
+[files]
+extend-exclude = [
+  "examples/**/target/**",
+  "*.lock",
+  "LICENSES/**",
+  "LICENSE-*",
+]
+
+[default.extend-words]
+# Project-specific words typos flags wrongly. Keep each entry justified.
+# `OT1`/`OT2`: output pin names on the LD2413 connector J1 (Hi-Link manual table 3-1).
+OT = "OT"
+
+[default.extend-identifiers]
