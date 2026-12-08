@@ -1,0 +1,31 @@
+[package]
+name = "ld2413-commands"
+description = "Typed UART commands and responses of the Hi-Link HLK-LD2413 24 GHz radar module"
+categories = ["embedded", "hardware-support", "no-std"]
+keywords = ["ld2413", "radar", "hilink", "commands", "no-std"]
+readme = "README.md"
+# The datasheet licenses cover docs/datasheets only, which is not packaged.
+exclude = ["LICENSES/LicenseRef-*"]
+version = "0.1.0"
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+defmt = ["dep:defmt"]
+
+[dependencies]
+defmt = { workspace = true, optional = true }
+hardware-commands.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
