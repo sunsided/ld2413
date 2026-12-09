@@ -5,3 +5,4 @@ mod asynch;
 mod driver;
 mod golden;
 mod properties;
+mod timing;

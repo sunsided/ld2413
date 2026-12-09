@@ -3,21 +3,6 @@
 //! [`define_driver!`] expands once with plain functions on [`Interface`](crate::Interface)
 //! and once with `async` functions on [`AsyncInterface`](crate::AsyncInterface), inserting
 //! `.await` after every port and delay access. All decoding lives outside the macro.
-//!
-//! A command runs as below. Reports that arrive while the driver waits for the ACK are
-//! skipped.
-//!
-//! ```mermaid
-//! sequenceDiagram
-//!     participant Host
-//!     participant LD2413
-//!     Host->>LD2413: EnableConfig (0x00FF)
-//!     LD2413-->>Host: ACK 0x01FF, status
-//!     Host->>LD2413: command
-//!     LD2413-->>Host: ACK (command | 0x0100), payload
-//!     Host->>LD2413: EndConfig (0x00FE)
-//!     LD2413-->>Host: ACK 0x01FE, status
-//! ```
 
 use hardware_commands::BufferTooSmall;
 use ld2413_commands::{
@@ -30,6 +15,7 @@ pub const DEFAULT_ACK_TIMEOUT_MS: u32 = 200;
 /// The default time the driver waits for a report, in milliseconds.
 ///
 /// Longer than the longest report period of Hi-Link firmware (1000 ms).
+/// [`apply`](crate::Ld2413::apply) raises the report timeout to twice a longer period.
 pub const DEFAULT_REPORT_TIMEOUT_MS: u32 = 2_000;
 
 /// The default frame buffer: enough for distance-mode reports and every ACK.
@@ -37,8 +23,8 @@ pub const DEFAULT_BUFFER: usize = 64;
 
 /// The time one byte takes on the line at 115200 baud, 8N1 (10 bits), in microseconds.
 ///
-/// The driver counts received bytes against the timeout, so a port that is never idle
-/// cannot keep it waiting forever.
+/// Sets the byte budget of a [`Deadline`], so a port that is never idle cannot keep the
+/// driver waiting forever.
 pub(crate) const BYTE_TIME_US: u32 = 87;
 
 /// The time the driver sleeps when no byte is ready, in microseconds.
@@ -104,34 +90,44 @@ pub struct Config {
 }
 
 /// Counts the time that a wait for a frame has used, against its timeout.
+///
+/// Only the sleeps between polls count as time: the bytes that arrive during a sleep took
+/// that same time on the line. Bytes have their own budget, so a port that is never idle
+/// still ends the wait.
 #[derive(Debug, Copy, Clone)]
 pub(crate) struct Deadline {
-    /// The time left, in microseconds.
+    /// The time left, in microseconds, spent by polls without a byte.
     remaining_us: u32,
+    /// The bytes still accepted: twice what the line carries within the timeout.
+    remaining_bytes: u32,
 }
 
 impl Deadline {
     /// Starts a wait of `timeout_ms` milliseconds.
     pub const fn after_ms(timeout_ms: u32) -> Self {
+        let remaining_us = timeout_ms.saturating_mul(1_000);
+        let line_bytes = match remaining_us.checked_div(BYTE_TIME_US) {
+            Some(bytes) => bytes,
+            None => 0,
+        };
+
         Self {
-            remaining_us: timeout_ms.saturating_mul(1_000),
+            remaining_us,
+            remaining_bytes: line_bytes.saturating_mul(2),
         }
     }
 
-    /// Counts one received byte. Returns `false` once the time is up.
+    /// Counts one received byte. Returns `false` once the byte budget is used up.
     pub const fn byte(&mut self) -> bool {
-        self.spend(BYTE_TIME_US)
+        let left = self.remaining_bytes > 0;
+        self.remaining_bytes = self.remaining_bytes.saturating_sub(1);
+        left
     }
 
     /// Counts one poll interval without a byte. Returns `false` once the time is up.
     pub const fn idle(&mut self) -> bool {
-        self.spend(POLL_INTERVAL_US)
-    }
-
-    /// Subtracts `us` microseconds. Returns `false` if no time was left.
-    const fn spend(&mut self, us: u32) -> bool {
         let left = self.remaining_us > 0;
-        self.remaining_us = self.remaining_us.saturating_sub(us);
+        self.remaining_us = self.remaining_us.saturating_sub(POLL_INTERVAL_US);
         left
     }
 }
@@ -159,6 +155,21 @@ macro_rules! define_driver {
         ///
         /// The default `N` holds distance-mode reports and every ACK. Spectrum mode needs
         /// `N` of at least [`SPECTRUM_FRAME_LEN`](crate::frame::SPECTRUM_FRAME_LEN).
+        ///
+        /// A configuration command runs in a session, as below. Reports that arrive while
+        /// the driver waits for an ACK are skipped.
+        ///
+        /// ```mermaid
+        /// sequenceDiagram
+        ///     participant Host
+        ///     participant LD2413
+        ///     Host->>LD2413: EnableConfig (0x00FF)
+        ///     LD2413-->>Host: ACK 0x01FF, status
+        ///     Host->>LD2413: command
+        ///     LD2413-->>Host: ACK (command | 0x0100), payload
+        ///     Host->>LD2413: EndConfig (0x00FE)
+        ///     LD2413-->>Host: ACK 0x01FE, status
+        /// ```
         #[derive(Debug)]
         pub struct Ld2413<S, D, const N: usize = DEFAULT_BUFFER> {
             /// The serial port, 115200 baud, 8N1.
@@ -197,6 +208,7 @@ macro_rules! define_driver {
             /// Sets the time to wait for an ACK and for a report, in milliseconds.
             ///
             /// The report timeout must be longer than the report period.
+            /// [`apply`](Self::apply) raises it when it writes a longer period.
             pub const fn set_timeouts(&mut self, ack_ms: u32, report_ms: u32) {
                 self.ack_timeout_ms = ack_ms;
                 self.report_timeout_ms = report_ms;
@@ -239,22 +251,30 @@ macro_rules! define_driver {
             ///
             /// As [`execute`](Self::execute), for the three commands of the session.
             pub $($async)? fn report_period(&mut self) -> Result<ReportPeriod, Error<S::Error>> {
-                self.enter_config()$($await)*?;
-                let period = self.execute(&ReadReportPeriod)$($await)*;
+                let period = match self.enter_config()$($await)* {
+                    Ok(()) => self.execute(&ReadReportPeriod)$($await)*,
+                    Err(error) => Err(error),
+                };
+
                 self.finish_session(period)$($await)*
             }
 
             /// Writes the set fields of `config` in one configuration session.
             ///
-            /// The session ends even if a command fails; the first error is returned.
+            /// The session ends even if a command fails, including the command that starts
+            /// it; the first error is returned. A report period longer than half the report
+            /// timeout raises the report timeout to twice the period.
             ///
             /// # Errors
             ///
             /// As [`execute`](Self::execute), plus [`Error::Rejected`] if the module rejects
             /// a value.
             pub $($async)? fn apply(&mut self, config: &Config) -> Result<(), Error<S::Error>> {
-                self.enter_config()$($await)*?;
-                let result = self.write_config(config)$($await)*;
+                let result = match self.enter_config()$($await)* {
+                    Ok(()) => self.write_config(config)$($await)*,
+                    Err(error) => Err(error),
+                };
+
                 self.finish_session(result)$($await)*
             }
 
@@ -268,8 +288,11 @@ macro_rules! define_driver {
             ///
             /// As [`apply`](Self::apply).
             pub $($async)? fn update_threshold(&mut self) -> Result<(), Error<S::Error>> {
-                self.enter_config()$($await)*?;
-                let result = self.write(&UpdateThreshold)$($await)*;
+                let result = match self.enter_config()$($await)* {
+                    Ok(()) => self.write(&UpdateThreshold)$($await)*,
+                    Err(error) => Err(error),
+                };
+
                 self.finish_session(result)$($await)*
             }
 
@@ -291,11 +314,10 @@ macro_rules! define_driver {
                     });
                 }
 
-                self.enter_config()$($await)*?;
-                let result = if enabled {
-                    self.write(&SpectrumMode)$($await)*
-                } else {
-                    self.write(&DistanceMode)$($await)*
+                let result = match self.enter_config()$($await)* {
+                    Ok(()) if enabled => self.write(&SpectrumMode)$($await)*,
+                    Ok(()) => self.write(&DistanceMode)$($await)*,
+                    Err(error) => Err(error),
                 };
 
                 self.finish_session(result)$($await)*
@@ -385,6 +407,7 @@ macro_rules! define_driver {
 
                 if let Some(command) = config.report_period {
                     self.write(&command)$($await)*?;
+                    self.fit_report_timeout(command.get());
                 }
 
                 if let Some(command) = config.distance_offset {
@@ -392,6 +415,13 @@ macro_rules! define_driver {
                 }
 
                 Ok(())
+            }
+
+            /// Raises the report timeout to twice `period_ms`, so a slow report still arrives
+            /// in time.
+            fn fit_report_timeout(&mut self, period_ms: u16) {
+                let needed = u32::from(period_ms).saturating_mul(2);
+                self.report_timeout_ms = self.report_timeout_ms.max(needed);
             }
 
             /// Ends the session and returns `result`, or the error of ending the session if
