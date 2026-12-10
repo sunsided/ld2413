@@ -230,6 +230,46 @@ fn survives_line_noise() {
     assert!(radar.read_report().is_ok(), "report after noise");
 }
 
+/// Test: an ACK of another command, here a failed `SetMinDistance`, is not taken as the
+/// answer.
+#[test]
+fn skips_the_ack_of_another_command() {
+    let model = RefCell::new(Ld2413Model::new());
+    model.borrow_mut().inject(&[
+        0xFD, 0xFC, 0xFB, 0xFA, 0x04, 0x00, 0x74, 0x01, 0x01, 0x00, 0x04, 0x03, 0x02, 0x01,
+    ]);
+    let mut radar = radar(&model);
+
+    assert_eq!(
+        radar.firmware_version(),
+        Ok(FirmwareVersion {
+            major: 1,
+            minor: 4,
+            patch: 14
+        }),
+        "version ACK"
+    );
+}
+
+/// Test: reading a long report period raises the report timeout, as after a host restart.
+#[test]
+fn read_report_period_raises_the_report_timeout() {
+    let model = RefCell::new(Ld2413Model::with_firmware(Firmware::XenP));
+    let config = Config {
+        report_period: SetReportPeriod::new(5_000),
+        ..Config::default()
+    };
+    radar(&model).apply(&config).unwrap();
+
+    let mut restarted = radar(&model);
+    restarted.report_period().unwrap();
+
+    assert!(
+        restarted.read_report().is_ok(),
+        "report within the raised timeout"
+    );
+}
+
 /// Test: no report arrives during a session, so the read times out.
 #[test]
 fn no_reports_in_a_session() {
@@ -240,4 +280,39 @@ fn no_reports_in_a_session() {
     radar.enter_config().unwrap();
 
     assert_eq!(radar.read_report(), Err(Error::Timeout), "no report");
+}
+
+/// Test: a lost `EnableConfig` ACK still ends the session, so the module keeps reporting.
+#[test]
+fn lost_enable_ack_still_ends_the_session() {
+    let model = RefCell::new(Ld2413Model::new());
+    let mut radar = radar(&model);
+    radar.set_timeouts(0, 500);
+
+    assert_eq!(
+        radar.apply(&Config::default()),
+        Err(Error::Timeout),
+        "no ACK in time"
+    );
+    assert!(!model.borrow().config_mode(), "session ended");
+}
+
+/// Test: a report period longer than the report timeout raises the timeout.
+#[test]
+fn long_report_period_raises_the_report_timeout() {
+    let model = RefCell::new(Ld2413Model::with_firmware(Firmware::XenP));
+    let mut radar = radar(&model);
+    let config = Config {
+        report_period: SetReportPeriod::new(5_000),
+        ..Config::default()
+    };
+
+    radar.apply(&config).unwrap();
+
+    for _ in 0..5_u8 {
+        assert!(
+            radar.read_report().is_ok(),
+            "report within the raised timeout"
+        );
+    }
 }

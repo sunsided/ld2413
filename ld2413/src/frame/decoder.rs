@@ -1,16 +1,4 @@
 //! A streaming decoder that splits the byte stream of the module into frames.
-//!
-//! ```mermaid
-//! stateDiagram-v2
-//!     [*] --> Header
-//!     Header --> Header: byte does not continue a header
-//!     Header --> Length: 4 header bytes
-//!     Length --> Body: length fits the buffer
-//!     Length --> Header: too long (error)
-//!     Body --> Complete: tail matches
-//!     Body --> Header: tail or layout wrong (error)
-//!     Complete --> Header: next byte
-//! ```
 
 use super::{COMMAND_HEADER, COMMAND_TAIL, FRAME_OVERHEAD, REPORT_HEADER, REPORT_TAIL};
 use super::{Report, Spectrum};
@@ -113,6 +101,20 @@ impl FrameKind {
 /// `N` must hold the longest frame expected: [`DISTANCE_FRAME_LEN`](super::DISTANCE_FRAME_LEN)
 /// for distance mode, [`SPECTRUM_FRAME_LEN`](super::SPECTRUM_FRAME_LEN) for spectrum mode.
 /// Longer frames are dropped with [`DecodeError::TooLong`].
+///
+/// Each byte moves it through these states:
+///
+/// ```mermaid
+/// stateDiagram-v2
+///     [*] --> Header
+///     Header --> Header: byte does not continue a header
+///     Header --> Length: 4 header bytes
+///     Length --> Body: length fits the buffer
+///     Length --> Header: too long (error)
+///     Body --> Complete: tail matches
+///     Body --> Header: tail or layout wrong (error)
+///     Complete --> Header: next byte
+/// ```
 ///
 /// # Examples
 ///

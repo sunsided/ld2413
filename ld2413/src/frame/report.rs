@@ -53,7 +53,12 @@ impl<'a> Spectrum<'a> {
     /// Returns bin `index`, or `None` if it is out of range.
     #[must_use]
     pub fn get(&self, index: usize) -> Option<f32> {
-        self.iter().nth(index)
+        self.bytes
+            .chunks_exact(4)
+            .nth(index)?
+            .first_chunk::<4>()
+            .copied()
+            .map(f32::from_le_bytes)
     }
 
     /// Returns an iterator over the bins.
