@@ -15,7 +15,8 @@ pub const DEFAULT_ACK_TIMEOUT_MS: u32 = 200;
 /// The default time the driver waits for a report, in milliseconds.
 ///
 /// Longer than the longest report period of Hi-Link firmware (1000 ms).
-/// [`apply`](crate::Ld2413::apply) raises the report timeout to twice a longer period.
+/// [`apply`](crate::Ld2413::apply) and [`report_period`](crate::Ld2413::report_period) raise
+/// the report timeout to twice a longer period.
 pub const DEFAULT_REPORT_TIMEOUT_MS: u32 = 2_000;
 
 /// The default frame buffer: enough for distance-mode reports and every ACK.
@@ -41,6 +42,10 @@ pub enum Error<E> {
     /// Firmware that does not know a command does not answer it. Hi-Link firmware may lack
     /// [`SetDistanceOffset`], [`DistanceMode`](ld2413_commands::DistanceMode) and
     /// [`SpectrumMode`](ld2413_commands::SpectrumMode).
+    ///
+    /// Reports also time out when the module sends spectrum frames and the buffer is shorter
+    /// than [`SPECTRUM_FRAME_LEN`](crate::frame::SPECTRUM_FRAME_LEN): the decoder drops
+    /// them. [`set_spectrum_mode(false)`](crate::Ld2413::set_spectrum_mode) switches back.
     Timeout,
     /// The module answered the command with a failure status.
     Rejected(Opcode),
@@ -208,7 +213,8 @@ macro_rules! define_driver {
             /// Sets the time to wait for an ACK and for a report, in milliseconds.
             ///
             /// The report timeout must be longer than the report period.
-            /// [`apply`](Self::apply) raises it when it writes a longer period.
+            /// [`apply`](Self::apply) and [`report_period`](Self::report_period) raise it when
+            /// they meet a longer period.
             pub const fn set_timeouts(&mut self, ack_ms: u32, report_ms: u32) {
                 self.ack_timeout_ms = ack_ms;
                 self.report_timeout_ms = report_ms;
@@ -216,7 +222,10 @@ macro_rules! define_driver {
 
             /// Waits for the next report and returns it.
             ///
-            /// ACK frames that arrive in between are skipped.
+            /// The next report is the oldest one still in the port's receive buffer: a
+            /// caller that reads less often than the report period gets stale distances.
+            /// Read at least once per period, or drain the port first. ACK frames that
+            /// arrive in between are skipped.
             ///
             /// # Errors
             ///
@@ -247,6 +256,9 @@ macro_rules! define_driver {
 
             /// Reads the report period in a configuration session.
             ///
+            /// A period longer than half the report timeout raises the report timeout to
+            /// twice the period, as [`apply`](Self::apply) does.
+            ///
             /// # Errors
             ///
             /// As [`execute`](Self::execute), for the three commands of the session.
@@ -255,6 +267,10 @@ macro_rules! define_driver {
                     Ok(()) => self.execute(&ReadReportPeriod)$($await)*,
                     Err(error) => Err(error),
                 };
+
+                if let Ok(period) = &period {
+                    self.fit_report_timeout(period.millis);
+                }
 
                 self.finish_session(period)$($await)*
             }
@@ -407,7 +423,7 @@ macro_rules! define_driver {
 
                 if let Some(command) = config.report_period {
                     self.write(&command)$($await)*?;
-                    self.fit_report_timeout(command.get());
+                    self.fit_report_timeout(u32::from(command.get()));
                 }
 
                 if let Some(command) = config.distance_offset {
@@ -419,8 +435,8 @@ macro_rules! define_driver {
 
             /// Raises the report timeout to twice `period_ms`, so a slow report still arrives
             /// in time.
-            fn fit_report_timeout(&mut self, period_ms: u16) {
-                let needed = u32::from(period_ms).saturating_mul(2);
+            fn fit_report_timeout(&mut self, period_ms: u32) {
+                let needed = period_ms.saturating_mul(2);
                 self.report_timeout_ms = self.report_timeout_ms.max(needed);
             }
 
