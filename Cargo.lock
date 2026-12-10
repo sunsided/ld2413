@@ -180,7 +180,7 @@ checksum = "f6b7a0672de33183ac8ab7ba2c3be881a8e35cada29636a08f3bc76680085188"
 
 [[package]]
 name = "ld2413"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "defmt",
  "embassy-futures",
